@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MuslimMate — Your Halal Travel Companion</title>
+<!--
+  ╔══════════════════════════════════════════════════════════════════╗
+  ║  MuslimMate — single-file web app (HTML + CSS + JavaScript)      ║
+  ║  Works out-of-the-box with built-in fallback data.               ║
+  ║  Search for  "CONFIG"  in the JavaScript to add real API keys.   ║
+  ╚══════════════════════════════════════════════════════════════════╝
+-->
+<style>
+/* ==========================================================================
+   1. DESIGN TOKENS
+   ========================================================================== */
+:root{
+  --e950:#022c22; --e900:#064e3b; --e800:#065f46; --e700:#047857; --e600:#059669;
+  --e300:#6ee7b7; --e200:#a7f3d0; --e100:#d1fae5; --e50:#ecfdf5;
+  --teal200:#99f6e4; --teal100:#ccfbf1;
+  --gold:#fbbf24; --gold-dark:#b45309;
+  --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --bg:#f4f8f6; --white:#fff;
+  --radius:16px; --sidebar-w:344px;
+  --shadow:0 6px 24px rgba(2,44,34,.10);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg); color:var(--ink); line-height:1.5; -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* ==========================================================================
+   2. APP LAYOUT (sidebar + chat)
+   ========================================================================== */
+.app{display:flex;height:100vh;height:100dvh;overflow:hidden}
+
+/* ---------- Sidebar ---------- */
+.sidebar{
+  width:var(--sidebar-w);flex:0 0 var(--sidebar-w);
+  background:linear-gradient(180deg,var(--e900) 0%,var(--e950) 100%);
+  color:#ecfdf5;padding:20px 18px;overflow-y:auto;
+  display:flex;flex-direction:column;gap:16px;z-index:40;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-logo{
+  width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:26px;
+  background:linear-gradient(135deg,var(--e600),var(--e800));box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);
+}
+.brand h1{margin:0;font-size:1.3rem;letter-spacing:.2px}
+.brand p{margin:0;font-size:.78rem;color:var(--e200)}
+.icon-btn{
+  background:rgba(255,255,255,.12);color:inherit;border:0;border-radius:10px;width:36px;height:36px;
+  display:grid;place-items:center;font-size:1.05rem;
+}
+.icon-btn:hover{background:rgba(255,255,255,.22)}
+.close-side{display:none;margin-left:auto}
+
+/* ---------- Points card ---------- */
+.points-card{
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+  border-radius:var(--radius);padding:14px;
+}
+.points-badge{
+  position:relative;display:inline-flex;align-items:center;gap:8px;
+  background:linear-gradient(135deg,#fde68a,var(--gold));color:#451a03;
+  font-weight:800;padding:7px 14px;border-radius:999px;font-size:1.02rem;
+}
+.points-badge.pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.22) rotate(-3deg)}100%{transform:scale(1)}}
+.float-plus{
+  position:absolute;right:6px;top:-6px;font-weight:800;color:#fde68a;pointer-events:none;
+  animation:floatUp 1.1s ease-out forwards;text-shadow:0 1px 4px rgba(0,0,0,.5);
+}
+@keyframes floatUp{0%{opacity:0;transform:translateY(8px)}20%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
+.rank-line{margin:10px 0 8px;font-weight:700;display:flex;align-items:center;gap:8px}
+.progress{height:8px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden}
+.progress .bar{height:100%;width:0;background:linear-gradient(90deg,var(--e300),var(--gold));transition:width .7s ease}
+.points-card small{display:block;margin-top:6px;color:var(--e200);font-size:.78rem}
+
+/* ---------- Sidebar widgets ---------- */
+.widget{
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+  border-radius:var(--radius);padding:14px;
+}
+.widget h2{margin:0 0 10px;font-size:1rem}
+.widget p{margin:0 0 12px;font-size:.85rem;color:var(--e200)}
+#guideForm{display:flex;flex-direction:column;gap:8px}
+#cityInput{
+  width:100%;padding:11px 12px;border-radius:12px;border:2px solid transparent;
+  background:#fff;color:var(--e900);font-size:16px;
+}
+#cityInput:focus{border-color:var(--gold);outline:none}
+#cityInput.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.btn-primary{
+  background:linear-gradient(135deg,var(--gold),#f59e0b);color:#451a03;border:0;font-weight:800;
+  border-radius:12px;padding:11px 14px;transition:transform .15s, filter .15s;
+}
+.btn-primary:hover{transform:translateY(-1px);filter:brightness(1.05)}
+.btn-primary:active{transform:translateY(0)}
+
+/* ---------- ★ Halal & Prayer result card — HIGH CONTRAST FIX ★ ----------
+   Dark emerald text (#064e3b) on a soft mint card (#ecfdf5).               */
+.guide-card{
+  margin-top:12px;background:#ecfdf5;color:#064e3b;
+  border:1px solid var(--e200);border-radius:14px;padding:12px;font-size:.88rem;
+}
+.guide-card *{color:#064e3b}
+.guide-card .guide-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;font-size:1rem;margin-bottom:4px}
+.guide-card .src{font-size:.68rem;font-weight:700;background:#a7f3d0;border-radius:99px;padding:2px 8px;white-space:nowrap}
+.guide-card h5{margin:12px 0 4px;font-size:.82rem;text-transform:uppercase;letter-spacing:.5px}
+.guide-card ul{margin:0;padding-left:18px}
+.guide-card li{margin:3px 0}
+.guide-card .tip{background:#fffbeb;border-left:3px solid var(--gold);padding:6px 8px;border-radius:6px;margin:8px 0 0;font-size:.82rem}
+.guide-card .muted{opacity:.8;font-size:.82rem}
+.pt-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:6px}
+.pt-grid div{background:#fff;border:1px solid var(--e200);border-radius:8px;text-align:center;padding:5px 2px}
+.pt-grid b{display:block;font-size:.66rem;text-transform:uppercase;letter-spacing:.3px}
+.pt-grid span{font-weight:800;font-size:.82rem}
+.skeleton{height:12px;border-radius:6px;margin:8px 0;background:linear-gradient(90deg,#d1fae5,#ecfdf5,#d1fae5);background-size:200% 100%;animation:shimmer 1.1s infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+
+.btn-play{
+  width:100%;background:#fff;color:var(--e900);border:0;border-radius:12px;padding:11px;font-weight:800;
+  transition:transform .15s, box-shadow .15s;
+}
+.btn-play:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.sidebar-foot{margin-top:auto;font-size:.74rem;color:var(--e200);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.link-btn{background:none;border:0;color:var(--e200);text-decoration:underline;padding:0;font-size:.74rem}
+
+/* ---------- Chat column ---------- */
+.chat{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.chat-head{
+  display:flex;align-items:center;gap:12px;padding:12px 18px;background:#fff;
+  border-bottom:1px solid var(--line);
+}
+.chat-head .avatar{width:42px;height:42px;font-size:22px}
+.chat-head h2{margin:0;font-size:1.02rem}
+.status{font-size:.78rem;color:var(--e700);display:flex;align-items:center;gap:6px}
+.status i{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 0 3px rgba(34,197,94,.2)}
+.head-actions{margin-left:auto;display:flex;gap:8px}
+.chat-head .icon-btn{background:var(--e50);color:var(--e900)}
+.chat-head .icon-btn:hover{background:var(--e100)}
+.menu-btn{display:none}
+
+.messages{
+  flex:1;overflow-y:auto;padding:18px;scroll-behavior:smooth;
+  background:
+    radial-gradient(circle at 100% 0,rgba(167,243,208,.35),transparent 40%),
+    radial-gradient(circle at 0 100%,rgba(153,246,228,.25),transparent 40%),
+    var(--bg);
+}
+.msg{display:flex;gap:10px;margin:0 auto 16px;max-width:880px;animation:slideIn .28s ease-out}
+@keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.msg.user{flex-direction:row-reverse}
+.avatar{
+  flex:0 0 auto;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:19px;
+  background:linear-gradient(135deg,var(--e700),var(--e900));color:#fff;box-shadow:var(--shadow);
+}
+.msg.user .avatar{background:linear-gradient(135deg,#14b8a6,#0d9488);font-size:16px}
+.bubble-wrap{max-width:min(740px,86%);min-width:0}
+.msg.user .bubble-wrap{display:flex;flex-direction:column;align-items:flex-end}
+.meta{font-size:.72rem;color:var(--muted);margin:0 6px 3px;display:flex;gap:6px}
+.bubble{
+  padding:11px 15px;border-radius:18px;word-wrap:break-word;overflow-wrap:anywhere;box-shadow:0 1px 3px rgba(0,0,0,.06);
+}
+.msg.bot .bubble{background:#fff;border:1px solid var(--line);border-top-left-radius:6px}
+.msg.user .bubble{
+  background:linear-gradient(135deg,var(--e200),var(--teal200));color:var(--e900);
+  border-top-right-radius:6px;border:1px solid #6ee7b7;
+}
+/* Markdown styles inside bubbles */
+.bubble p{margin:0 0 8px}.bubble p:last-child{margin-bottom:0}
+.bubble h3{margin:2px 0 8px;font-size:1.15rem;color:var(--e900)}
+.bubble h4{margin:14px 0 6px;font-size:1.02rem;color:var(--e800);padding-bottom:3px;border-bottom:2px solid var(--e100)}
+.bubble h5{margin:10px 0 4px;font-size:.95rem;color:var(--e800)}
+.bubble ul,.bubble ol{margin:4px 0 8px;padding-left:20px}
+.bubble li{margin:4px 0}
+.bubble blockquote{margin:6px 0 10px;padding:7px 11px;background:var(--e50);border-left:4px solid var(--e600);border-radius:8px;color:var(--e900);font-size:.88rem}
+.bubble hr{border:0;border-top:1px dashed var(--e200);margin:10px 0}
+.bubble code{background:#f1f5f9;padding:1px 5px;border-radius:5px;font-size:.88em}
+.bubble a{color:var(--e700)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{
+  background:var(--e50);color:var(--e900);border:1px solid var(--e200);border-radius:99px;padding:6px 13px;font-size:.85rem;font-weight:600;
+  transition:background .15s, transform .15s;
+}
+.chip:hover{background:var(--e100);transform:translateY(-1px)}
+
+/* Typing indicator */
+.typing .bubble{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.9rem}
+.dots{display:inline-flex;gap:4px}
+.dots span{width:7px;height:7px;border-radius:50%;background:var(--e600);animation:bounce 1.1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+
+/* Composer */
+.composer{background:#fff;border-top:1px solid var(--line);padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+.composer form{display:flex;gap:10px;max-width:880px;margin:0 auto}
+.composer input{
+  flex:1;min-width:0;padding:13px 16px;border:2px solid var(--e100);border-radius:999px;font-size:16px;background:var(--e50);color:var(--ink);
+}
+.composer input:focus{outline:none;border-color:var(--e600);background:#fff}
+.send-btn{
+  width:48px;height:48px;border-radius:50%;border:0;background:linear-gradient(135deg,var(--e600),var(--e800));color:#fff;font-size:1.2rem;
+  transition:transform .15s, opacity .15s;
+}
+.send-btn:hover{transform:scale(1.06)}
+.send-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.pills{display:flex;gap:8px;flex-wrap:wrap;max-width:880px;margin:10px auto 0}
+.pill{
+  background:#fff;border:1.5px solid var(--e600);color:var(--e800);font-weight:700;font-size:.85rem;
+  padding:7px 14px;border-radius:999px;transition:background .15s,color .15s;
+}
+.pill:hover{background:var(--e700);color:#fff}
+.pill:disabled{opacity:.5;cursor:not-allowed}
+
+/* ==========================================================================
+   3. QUIZ MODAL
+   ========================================================================== */
+.modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(2,44,34,.65);backdrop-filter:blur(3px)}
+.modal[hidden]{display:none}
+.modal-card{
+  width:min(560px,100%);max-height:94vh;overflow-y:auto;background:#fff;border-radius:22px;padding:22px;
+  box-shadow:0 24px 70px rgba(0,0,0,.4);animation:slideIn .25s ease-out;position:relative;
+}
+.modal-close{position:absolute;right:14px;top:14px;background:var(--e50);color:var(--e900)}
+.quiz-top{display:flex;justify-content:space-between;align-items:center;margin:0 40px 10px 0;font-size:.85rem;color:var(--muted);font-weight:700}
+.quiz-progress{height:6px;background:var(--e100);border-radius:99px;overflow:hidden;margin-bottom:16px}
+.quiz-progress div{height:100%;background:var(--e600);transition:width .4s}
+.quiz-q{font-size:1.15rem;font-weight:800;color:var(--e900);margin:0 0 14px}
+.options{display:grid;gap:10px}
+.opt{
+  display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:2px solid var(--e100);border-radius:14px;padding:12px 14px;
+  color:var(--ink);font-weight:600;transition:border-color .15s,background .15s,transform .15s;
+}
+.opt:hover:not(:disabled){border-color:var(--e600);background:var(--e50);transform:translateX(2px)}
+.opt b{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--e100);color:var(--e900);font-size:.85rem}
+.opt.correct{background:#dcfce7;border-color:#16a34a}.opt.correct b{background:#16a34a;color:#fff}
+.opt.wrong{background:#fee2e2;border-color:#dc2626}.opt.wrong b{background:#dc2626;color:#fff}
+.opt:disabled{cursor:default}
+.feedback{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--e50);color:var(--e900);font-size:.92rem;border-left:4px solid var(--e600)}
+.feedback.bad{background:#fff1f2;color:#7f1d1d;border-left-color:#dc2626}
+.quiz-actions{display:flex;gap:10px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:11px 18px;font-weight:800}
+.btn-green{background:linear-gradient(135deg,var(--e600),var(--e800));color:#fff}
+.btn-ghost{background:var(--e50);color:var(--e900)}
+.quiz-center{text-align:center;padding:10px 0}
+.quiz-center .big{font-size:3rem;margin:0}
+.quiz-center h3{margin:6px 0;color:var(--e900)}
+.quiz-center p{color:var(--muted);margin:6px 0}
+.score-ring{display:inline-block;background:var(--e50);color:var(--e900);border:2px solid var(--e200);border-radius:16px;padding:10px 22px;font-weight:800;font-size:1.3rem;margin:10px 0}
+
+/* Toast */
+.toast{
+  position:fixed;left:50%;bottom:28px;transform:translate(-50%,40px);opacity:0;z-index:200;pointer-events:none;
+  background:var(--e900);color:#fff;padding:12px 20px;border-radius:14px;font-weight:700;box-shadow:var(--shadow);
+  transition:all .35s;max-width:90vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ==========================================================================
+   4. RESPONSIVE (mobile: sidebar becomes a slide-in drawer)
+   ========================================================================== */
+.overlay{display:none}
+@media (max-width:900px){
+  .sidebar{position:fixed;inset:0 auto 0 0;width:min(88vw,360px);transform:translateX(-100%);transition:transform .3s ease;box-shadow:12px 0 40px rgba(0,0,0,.35)}
+  .sidebar.open{transform:none}
+  .overlay{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;opacity:0;pointer-events:none;transition:opacity .3s}
+  .overlay.show{opacity:1;pointer-events:auto}
+  .close-side,.menu-btn{display:grid}
+  .messages{padding:14px 10px}
+  .bubble-wrap{max-width:calc(100% - 46px)}
+  .composer{padding-left:10px;padding-right:10px}
+  .chat-head{padding:10px 12px}
+  .chat-head .status{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+
+<body>
+<div class="app">
+  <div class="overlay" id="overlay"></div>
+
+  <!-- ============================ SIDEBAR ============================ -->
+  <aside class="sidebar" id="sidebar" aria-label="MuslimMate tools">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">🕌</div>
+      <div><h1>MuslimMate</h1><p>Your halal-friendly travel companion</p></div>
+      <button class="icon-btn close-side" id="closeSide" aria-label="Close menu">✕</button>
+    </div>
+
+    <!-- Points & rank -->
+    <section class="points-card" aria-live="polite">
+      <div class="points-badge" id="pointsBadge">⭐ Points: <span id="pointsNum">0</span></div>
+      <div class="rank-line"><span id="rankIcon">🧳</span><span id="rankName">Novice Traveler</span></div>
+      <div class="progress" role="progressbar" aria-label="Progress to next rank"><div class="bar" id="rankBar"></div></div>
+      <small id="rankHint"></small>
+    </section>
+
+    <!-- Halal & Prayer search -->
+    <section class="widget" aria-labelledby="guideTitle">
+      <h2 id="guideTitle">🍽️ Search Halal Guide</h2>
+      <form id="guideForm" autocomplete="off">
+        <input id="cityInput" list="cityList" placeholder="e.g. Tokyo, Istanbul, Seoul…" aria-label="City name">
+        <datalist id="cityList">
+          <option value="Tokyo"><option value="Istanbul"><option value="Seoul"><option value="London">
+          <option value="Makkah"><option value="Kuala Lumpur"><option value="Dubai"><option value="Paris">
+        </datalist>
+        <button class="btn-primary" type="submit">Find Halal &amp; Prayer</button>
+      </form>
+      <div class="guide-card" id="guideResult" aria-live="polite">
+        <div class="guide-head">📍 Your destination</div>
+        <p class="muted" style="margin:6px 0 0">Enter a city above to see top halal eats, the nearest major mosque and today’s prayer times.</p>
+      </div>
+    </section>
+
+    <!-- Quiz entry -->
+    <section class="widget">
+      <h2>🎮 Travel Quiz</h2>
+      <p>Test your Islamic heritage &amp; halal travel knowledge. <b>+20 points</b> per correct answer!</p>
+      <button class="btn-play" id="playBtn" type="button">▶ Play Game</button>
+    </section>
+
+    <div class="sidebar-foot">
+      <span>© MuslimMate demo</span>
+      <button class="link-btn" id="resetBtn" type="button">Reset progress</button>
+    </div>
+  </aside>
+
+  <!-- ============================== CHAT ============================== -->
+  <main class="chat">
+    <header class="chat-head">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+      <div class="avatar" aria-hidden="true">🕌</div>
+      <div>
+        <h2>MuslimMate AI Travel Agent</h2>
+        <div class="status"><i></i> Online · English &amp; Bahasa Melayu</div>
+      </div>
+      <div class="head-actions"><button class="icon-btn" id="clearBtn" title="Clear chat" aria-label="Clear chat">🗑️</button></div>
+    </header>
+
+    <div class="messages" id="messages" role="log" aria-live="polite"></div>
+
+    <div class="composer">
+      <form id="chatForm" autocomplete="off">
+        <input id="msgInput" type="text" placeholder="Ask about itineraries, halal food, weather, mosques… / Tanya apa-apa…" aria-label="Message">
+        <button class="send-btn" id="sendBtn" type="submit" aria-label="Send">➤</button>
+      </form>
+      <div class="pills">
+        <button class="pill" id="pillItin" type="button">🗓️ Generate 3-Day Itinerary</button>
+        <button class="pill" id="pillWx" type="button">⛅ Check Weather</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ============================ QUIZ MODAL ============================ -->
+<div class="modal" id="quizModal" hidden role="dialog" aria-modal="true" aria-label="Muslim Travel Quiz">
+  <div class="modal-card" id="quizCard"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ==========================================================================
+   MuslimMate — application logic
+   Sections:
+     0. CONFIG  ← ★ PLUG IN YOUR API KEYS HERE ★
+     1. Built-in fallback data (cities, quiz)
+     2. Helpers (escape, markdown, language)
+     3. Data services (prayer times, weather, LLM) — live API first, fallback second
+     4. Response builders (itinerary, weather, halal, mosque, prayer)
+     5. Chat engine (intent detection, typing indicator)
+     6. Sidebar guide widget
+     7. Points, ranks & quiz
+     8. UI wiring
+   ========================================================================== */
+'use strict';
+
+/* ==========================================================================
+   0. CONFIG — ★ API KEYS GO HERE ★
+   --------------------------------------------------------------------------
+   The app runs 100% without any key (it uses the fallback data below).
+   SECURITY NOTE: keys placed in front-end code are visible to anyone who opens
+   DevTools. For production, call your own backend/proxy that holds the key.
+   ========================================================================== */
+const CONFIG = {
+  /* ---- Live chat (LLM) ----
+     LLM_PROVIDER: 'none' | 'gemini' | 'openai'
+     'none' → built-in rule-based agent (works offline).
+     When enabled, the LLM answers anything the built-in agent can't classify.   */
+  LLM_PROVIDER: 'none',
+  GEMINI_API_KEY: '',            // ← Google AI Studio key  https://aistudio.google.com/
+  GEMINI_MODEL:   'gemini-1.5-flash',   // change to any current Gemini model
+  OPENAI_API_KEY: '',            // ← OpenAI key            https://platform.openai.com/
+  OPENAI_MODEL:   'gpt-4o-mini',        // change to any current OpenAI chat model
+
+  /* ---- Live weather (OpenWeatherMap) ----
+     Free key: https://openweathermap.org/api  → paste below to enable live data. */
+  OPENWEATHER_API_KEY: '',       // ← leave '' to use sample weather
+
+  /* ---- Live prayer times (Aladhan) ----
+     Aladhan is free and needs NO key. If the request fails (offline/blocked),
+     the app automatically falls back to the sample times in the city data.
+     Set to false to always use the built-in sample times.                       */
+  USE_LIVE_PRAYER_TIMES: true,
+  ALADHAN_METHOD: 3,             // 3 = Muslim World League. 2 = ISNA, 4 = Umm al-Qura, 17 = JAKIM (Malaysia)
+
+  REQUEST_TIMEOUT_MS: 5000
+};
+
+/* ==========================================================================
+   1. BUILT-IN FALLBACK DATA
+   --------------------------------------------------------------------------
+   Prayer times/weather below are SAMPLE values (approximate late-November).
+   Restaurant/mosque suggestions are starting points — halal status can change,
+   so always confirm certification on arrival.
+   ========================================================================== */
+const CITIES = {
+  tokyo: {
+    name:'Tokyo', country:'Japan',
+    halal:[
+      {n:'Ayam-Ya (Ebisu)', d:'Halal-certified Japanese dining'},
+      {n:'Naritaya Asakusa', d:'Halal ramen near Senso-ji'},
+      {n:'Shin-Okubo / Okubo area', d:'Many halal grocers & Middle-Eastern/Korean eateries'}
+    ],
+    halalTip:'Look for Japan Halal Association (JHA) or NAHA certificates. Ask about mirin, sake and pork/animal-based broths — they hide in many “vegetarian” dishes.',
+    mosque:{n:'Tokyo Camii & Turkish Culture Center', w:'Yoyogi-Uehara, Shibuya', d:'Japan’s largest mosque, Ottoman-style; visitors welcome outside prayer times.'},
+    space:'Narita & Haneda airports have prayer rooms; many large hotels provide prayer mats & qibla direction on request.',
+    prayer:{Fajr:'04:55',Dhuhr:'11:38',Asr:'14:12',Maghrib:'16:33',Isha:'17:57'},
+    wx:{t:14,f:12,c:'Partly cloudy',h:58,w:12},
+    days:[
+      {t:'Old Tokyo & Asakusa', am:'Senso-ji Temple & Nakamise Street (go early to beat the crowds)', lunch:'Halal ramen near Asakusa (e.g., Naritaya) — confirm halal status at the door', pm:'Sumida River stroll & Tokyo Skytree views', dinner:'Halal-certified restaurants around Shin-Okubo / Shinjuku'},
+      {t:'Faith & Culture', am:'Tokyo Camii (Yoyogi-Uehara) — admire the Ottoman architecture', lunch:'Halal market & café at the Camii complex (check opening hours)', pm:'Meiji Shrine forest walk & Harajuku', dinner:'Ayam-Ya Ebisu (halal Japanese)'},
+      {t:'Modern Tokyo', am:'teamLab Planets digital art (book tickets online)', lunch:'Halal-friendly sushi/seafood — fish only; ask about sake & mirin', pm:'Shibuya Crossing & Shibuya Sky sunset views', dinner:'Halal yakiniku or ramen in Shinjuku'}
+    ]
+  },
+  istanbul: {
+    name:'Istanbul', country:'Turkey',
+    halal:[
+      {n:'Sultanahmet Köftecisi Selim Usta', d:'Famous köfte near the Blue Mosque'},
+      {n:'Hafız Mustafa 1864', d:'Baklava, lokum & Turkish desserts'},
+      {n:'Karaköy & Eminönü', d:'Fish sandwiches, kebabs and street food'}
+    ],
+    halalTip:'Most meat is halal in Turkey, but some tourist-area venues serve alcohol. Ask “Helal mi?” if you’re unsure.',
+    mosque:{n:'Sultan Ahmed (Blue) Mosque', w:'Sultanahmet', d:'Closed to visitors during the 5 daily prayers; dress modestly. Süleymaniye Mosque is another must-see.'},
+    space:'Prayer rooms (mescit) at airports, malls, ferries terminals and many tourist sites; mosques are everywhere.',
+    prayer:{Fajr:'05:42',Dhuhr:'12:02',Asr:'14:25',Maghrib:'16:58',Isha:'18:24'},
+    wx:{t:12,f:10,c:'Light rain',h:78,w:20},
+    days:[
+      {t:'Sultanahmet Classics', am:'Blue Mosque & Hagia Sophia (check current visiting rules & ticketing)', lunch:'Sultanahmet Köftecisi Selim Usta', pm:'Basilica Cistern & Topkapı Palace', dinner:'Traditional Ottoman dinner in Sultanahmet, then baklava at Hafız Mustafa'},
+      {t:'Bosphorus & Bazaars', am:'Süleymaniye Mosque, then the Spice Bazaar', lunch:'Balık ekmek (fish sandwich) at Eminönü', pm:'Grand Bazaar & Bosphorus ferry/cruise', dinner:'Seafood or kebab dinner in Karaköy'},
+      {t:'Old Neighbourhoods', am:'Eyüp Sultan Mosque & cable car to Pierre Loti Hill', lunch:'Cozy café in Fener–Balat', pm:'Galata Tower & İstiklal Avenue', dinner:'Turkish dinner in Beyoğlu (choose a halal-labelled venue)'}
+    ]
+  },
+  seoul: {
+    name:'Seoul', country:'South Korea',
+    halal:[
+      {n:'Eid Halal Korean Food (Itaewon)', d:'Halal Korean dishes'},
+      {n:'Kervan Turkish Restaurant (Itaewon)', d:'Turkish kebabs, near the mosque'},
+      {n:'Itaewon “Muslim Street”', d:'Cluster of halal restaurants & grocers'}
+    ],
+    halalTip:'Look for Korea Muslim Federation (KMF) halal certification. “Muslim-friendly” does not always mean certified — ask to see the certificate.',
+    mosque:{n:'Seoul Central Mosque', w:'Itaewon (Hannam-dong)', d:'Korea’s first mosque (1976) with a prayer hall and halal eateries nearby.'},
+    space:'Muslim prayer rooms at Incheon Airport, Nami Island and several tourist hubs; hotels in Myeongdong often supply prayer mats.',
+    prayer:{Fajr:'05:48',Dhuhr:'12:14',Asr:'14:34',Maghrib:'17:20',Isha:'18:42'},
+    wx:{t:4,f:1,c:'Clear sky',h:45,w:14},
+    days:[
+      {t:'Historic Seoul', am:'Gyeongbokgung Palace & Bukchon Hanok Village', lunch:'Muslim-friendly Korean lunch (e.g., Eid Halal Korean Food, Itaewon)', pm:'Seoul Central Mosque visit in Itaewon', dinner:'Kervan Turkish Restaurant'},
+      {t:'K-Culture & Views', am:'Insadong craft shops & non-alcoholic traditional tea', lunch:'Halal bibimbap or bulgogi (certified venue)', pm:'Myeongdong shopping & N Seoul Tower at sunset', dinner:'Halal Korean BBQ in Itaewon'},
+      {t:'Nature Day Trip', am:'Nami Island day trip (prayer room available — confirm at the info centre)', lunch:'Muslim-friendly restaurant on the island, or packed halal snacks', pm:'Gangchon Rail Bike or lakeside walk', dinner:'Return to Itaewon for a halal dinner'}
+    ]
+  },
+  london: {
+    name:'London', country:'United Kingdom',
+    halal:[
+      {n:'Tayyabs (Whitechapel)', d:'Legendary halal Punjabi grill'},
+      {n:'Lahore Kebab House (Whitechapel)', d:'Halal curries & grills'},
+      {n:'Edgware Road', d:'Lebanese & Middle-Eastern halal restaurants, open late'}
+    ],
+    halalTip:'Look for HMC or HFA halal certificates. Some venues serve halal meat but also alcohol — ask staff. Whitechapel & Edgware Road are reliable areas.',
+    mosque:{n:'London Central Mosque (Regent’s Park)', w:'Regent’s Park, NW1', d:'Iconic golden dome; East London Mosque (Whitechapel) is also a major hub.'},
+    space:'Heathrow & Gatwick have multi-faith prayer rooms; many Westfield malls, universities and hospitals have prayer rooms.',
+    prayer:{Fajr:'06:02',Dhuhr:'11:47',Asr:'13:38',Maghrib:'15:56',Isha:'17:26'},
+    wx:{t:8,f:5,c:'Overcast with drizzle',h:84,w:18},
+    days:[
+      {t:'Royal London', am:'Westminster, Big Ben & Buckingham Palace (exterior)', lunch:'Halal grill on Edgware Road (Lebanese)', pm:'Regent’s Park & London Central Mosque', dinner:'Lebanese feast on Edgware Road'},
+      {t:'East London Heritage', am:'Brick Lane & Spitalfields Market', lunch:'Tayyabs or Lahore Kebab House', pm:'East London Mosque, Tower Bridge & Tower of London', dinner:'Halal Pakistani/Bangladeshi dining in Whitechapel'},
+      {t:'Museums & Parks', am:'British Museum (free) & V&A Jameel Gallery of Islamic Middle East', lunch:'Halal stalls at Borough Market (vary — ask first)', pm:'Hyde Park & Kensington Gardens', dinner:'Halal-meat Indian restaurant (check certificate)'}
+    ]
+  },
+  makkah: {
+    name:'Makkah', country:'Saudi Arabia',
+    halal:[
+      {n:'Abraj Al Bait (Clock Tower) food court', d:'Wide variety, steps from the Haram'},
+      {n:'Al Baik', d:'Beloved Saudi fried-chicken chain'},
+      {n:'Aziziyah & Misfalah districts', d:'Local Arabian, Indian & Pakistani eateries'}
+    ],
+    halalTip:'All food in Makkah is halal. Entry is for Muslims only. Book Umrah permits & slots through the official Nusuk app.',
+    mosque:{n:'Masjid al-Haram', w:'Central Makkah', d:'Home of the Kaaba. Expect large crowds at Fajr, Jumu’ah and Isha — arrive early.'},
+    space:'Prayer spaces are everywhere, including hotels, malls and the Haram courtyards.',
+    prayer:{Fajr:'05:02',Dhuhr:'12:06',Asr:'15:16',Maghrib:'17:35',Isha:'19:05'},
+    wx:{t:31,f:30,c:'Sunny',h:28,w:10},
+    days:[
+      {t:'Arrival & Umrah', am:'Check in near the Haram; rest, then perform Umrah (tawaf & sa’i)', lunch:'Light meal at the Abraj Al Bait food court', pm:'Drink Zamzam, rest & make du’a in the Haram', dinner:'Al Baik or local Arabian dinner'},
+      {t:'Worship & Reflection', am:'Fajr at Masjid al-Haram, then Qur’an recitation', lunch:'Biryani or mandi in Aziziyah', pm:'Ziyarat: Jabal al-Nour (Cave Hira) — go in cooler hours', dinner:'Dinner near your hotel'},
+      {t:'Ziyarat & Farewell', am:'Visit Mina, Arafat & Muzdalifah (ziyarat)', lunch:'Local Saudi lunch (kabsa)', pm:'Jannat al-Mu’alla & shopping for dates & prayer items', dinner:'Farewell dinner, then Tawaf al-Wada’ if departing'}
+    ]
+  },
+  'kuala lumpur': {
+    name:'Kuala Lumpur', country:'Malaysia',
+    halal:[
+      {n:'Nasi Kandar Pelita (Jalan Ampang)', d:'Classic mamak-style Malaysian Indian halal food'},
+      {n:'Kampung Baru', d:'Malay heritage district: nasi lemak, satay & kuih'},
+      {n:'Suria KLCC & Pavilion food courts', d:'Plenty of JAKIM-certified options'}
+    ],
+    halalTip:'Look for the JAKIM halal logo. Some Chinese-run restaurants are “pork-free” but not halal-certified — check the logo.',
+    mosque:{n:'Masjid Negara (National Mosque)', w:'Jalan Perdana', d:'Striking star-shaped dome; visitors welcome with robes provided. Masjid Jamek and Putra Mosque are also beautiful.'},
+    space:'Surau (prayer rooms) are in nearly every mall, LRT hub, airport and petrol station.',
+    prayer:{Fajr:'05:45',Dhuhr:'13:11',Asr:'16:25',Maghrib:'19:10',Isha:'20:22'},
+    wx:{t:31,f:37,c:'Afternoon thunderstorms',h:80,w:10},
+    days:[
+      {t:'Heritage Core', am:'Masjid Jamek, Merdeka Square & Sultan Abdul Samad Building', lunch:'Nasi Kandar Pelita', pm:'Masjid Negara & Islamic Arts Museum Malaysia', dinner:'Satay & nasi lemak in Kampung Baru'},
+      {t:'Skyline & Caves', am:'Petronas Twin Towers & KLCC Park', lunch:'JAKIM-certified food court at Suria KLCC', pm:'Batu Caves (dress modestly; 272 steps!)', dinner:'Halal food court in Bukit Bintang (check the logo)'},
+      {t:'Putrajaya Day Trip', am:'Putra Mosque (pink dome) & Perdana Putra', lunch:'Local Malay restaurant by Putrajaya Lake', pm:'Putrajaya Lake cruise & Botanical Garden', dinner:'Return to KL for a mamak dinner'}
+    ]
+  },
+  dubai: {
+    name:'Dubai', country:'United Arab Emirates',
+    halal:[
+      {n:'Al Ustad Special Kabab (Bur Dubai)', d:'Iranian kebabs, a local favourite since 1978'},
+      {n:'Ravi Restaurant (Satwa)', d:'Famous Pakistani halal cooking'},
+      {n:'Al Fahidi & Deira', d:'Authentic Emirati and South Asian eateries'}
+    ],
+    halalTip:'Most restaurants serve halal meat, but a few hotels serve pork in clearly labelled areas — check the menu or ask.',
+    mosque:{n:'Jumeirah Mosque', w:'Jumeirah 1', d:'Open to visitors on guided tours (Sheikh Mohammed Centre for Cultural Understanding). Sheikh Zayed Grand Mosque is in Abu Dhabi.'},
+    space:'Prayer rooms in Dubai Mall, Mall of the Emirates, metro stations & airports.',
+    prayer:{Fajr:'05:17',Dhuhr:'12:05',Asr:'15:10',Maghrib:'17:22',Isha:'18:40'},
+    wx:{t:28,f:29,c:'Sunny',h:55,w:15},
+    days:[
+      {t:'Old Dubai', am:'Al Fahidi Historical Neighbourhood & Dubai Museum area', lunch:'Al Ustad Special Kabab', pm:'Abra ride across the Creek & Gold/Spice Souks', dinner:'Ravi Restaurant (Satwa)'},
+      {t:'Modern Marvels', am:'Burj Khalifa observation deck (book ahead)', lunch:'Halal food court at Dubai Mall', pm:'Dubai Fountain & Dubai Mall aquarium', dinner:'Emirati dinner in Downtown'},
+      {t:'Abu Dhabi Day Trip', am:'Sheikh Zayed Grand Mosque (dress modestly)', lunch:'Local Emirati café', pm:'Louvre Abu Dhabi', dinner:'Return to Dubai for a casual halal dinner'}
+    ]
+  },
+  paris: {
+    name:'Paris', country:'France',
+    halal:[
+      {n:'Grande Mosquée de Paris café & restaurant', d:'Mint tea, pastries & couscous'},
+      {n:'Belleville & Barbès', d:'Halal North-African grills and couscous'},
+      {n:'Rue Saint-Denis / Strasbourg-Saint-Denis', d:'Kebab, Turkish & Lebanese halal spots'}
+    ],
+    halalTip:'Look for AVS or Achahada certification. Ask “Est-ce que c’est halal ?” — many kebab shops are, but not all.',
+    mosque:{n:'Grande Mosquée de Paris', w:'5th arrondissement, near Jardin des Plantes', d:'Beautiful Moorish courtyard, tea room and hammam.'},
+    space:'Prayer spaces are limited in tourist areas — plan around the Grande Mosquée or ask your hotel.',
+    prayer:{Fajr:'06:17',Dhuhr:'12:15',Asr:'14:07',Maghrib:'16:57',Isha:'18:27'},
+    wx:{t:7,f:4,c:'Cloudy',h:80,w:16},
+    days:[
+      {t:'Latin Quarter', am:'Grande Mosquée de Paris & Jardin des Plantes', lunch:'Couscous at the Grande Mosquée restaurant', pm:'Notre-Dame (exterior) & Seine-side walk', dinner:'Halal grill in Belleville'},
+      {t:'Iconic Paris', am:'Eiffel Tower & Trocadéro views', lunch:'Halal-certified bistro (look for the AVS logo)', pm:'Louvre — don’t miss the Islamic Art department', dinner:'Seine dinner cruise (check for halal menu) or Lebanese halal dinner'},
+      {t:'Arab-World Heritage', am:'Institut du Monde Arabe (rooftop views)', lunch:'Tea & pastries at the Institut’s café', pm:'Montmartre & Sacré-Cœur', dinner:'Halal kebabs near Strasbourg-Saint-Denis'}
+    ]
+  }
+};
+
+/* Alias → city key. Add more aliases/cities here. */
+const ALIASES = {
+  tokyo:'tokyo', istanbul:'istanbul', seoul:'seoul', london:'london',
+  makkah:'makkah', mecca:'makkah', mekah:'makkah', makka:'makkah',
+  'kuala lumpur':'kuala lumpur', kl:'kuala lumpur', dubai:'dubai', paris:'paris'
+};
+const DEFAULT_TIMES = {Fajr:'05:30',Dhuhr:'12:30',Asr:'15:45',Maghrib:'18:15',Isha:'19:30'};
+
+/** Build a generic city profile for any city not in CITIES. */
+function genericCity(raw){
+  const name = titleCase(raw.trim());
+  return {
+    name, country:'', generic:true, key:'g:'+raw.trim().toLowerCase(),
+    halal:[
+      {n:'Search “halal restaurant” in Google Maps', d:'Sort by rating and check recent reviews & photos'},
+      {n:'HappyCow / Zabihah / Halal Trip apps', d:'Community-verified halal & Muslim-friendly listings'},
+      {n:'Areas with Muslim communities', d:'Near central mosques, universities and South-Asian / Middle-Eastern districts'}
+    ],
+    halalTip:'Ask for the halal certificate, or whether meat is certified halal. When in doubt, choose seafood or vegetarian dishes.',
+    mosque:{n:`Largest mosque in ${name}`, w:'Search “masjid” or “mosque” in Maps', d:'Muslim Pro and Google Maps list nearby mosques and prayer rooms.'},
+    space:'Airports, large shopping malls and universities often have prayer rooms; hotels can supply a prayer mat and qibla direction.',
+    prayer:DEFAULT_TIMES, wx:null,
+    days:[
+      {t:'Arrival & City Centre', am:`Explore the historic centre and main landmarks of ${name}`, lunch:'Halal restaurant found via Google Maps / HappyCow', pm:'Main city museum or local market', dinner:'Halal dinner near your hotel'},
+      {t:'Culture & Community', am:'Visit a major mosque or Islamic heritage site (if any)', lunch:'Local halal or vegetarian café', pm:'Park, waterfront or viewpoint', dinner:'Halal restaurant in a Muslim-community district'},
+      {t:'Day Trip & Souvenirs', am:'Nearby nature or day-trip destination', lunch:'Picnic with halal snacks or a certified restaurant', pm:'Souvenir shopping & relaxed cafés (non-alcoholic)', dinner:'Farewell dinner at a top-rated halal restaurant'}
+    ]
+  };
+}
+
+/** Look up a city (known → rich data, unknown → generic template). */
+function getCity(name){
+  const k = name.trim().toLowerCase();
+  const key = ALIASES[k];
+  if(key){ const c = CITIES[key]; c.key = key; return c; }
+  return genericCity(name);
+}
+
+/* ---------- Quiz question pool (14 questions; each round draws 5) ---------- */
+const QUIZ_POOL = [
+  {q:'In which city is Masjid al-Haram, home of the Kaaba?', o:['Madinah','Makkah','Jerusalem','Cairo'], a:1, why:'Masjid al-Haram is in Makkah, Saudi Arabia — the holiest site in Islam.'},
+  {q:'The Dome of the Rock is located in which city?', o:['Damascus','Baghdad','Jerusalem','Istanbul'], a:2, why:'The Dome of the Rock stands on the Haram al-Sharif (Temple Mount) in Jerusalem.'},
+  {q:'The famous Blue Mosque (Sultan Ahmed Mosque) is in…', o:['Istanbul','Ankara','Samarkand','Isfahan'], a:0, why:'Built 1609–1616, it is named for the blue İznik tiles inside, in Istanbul.'},
+  {q:'Which Spanish city is home to the Mezquita with its red-and-white arches?', o:['Seville','Madrid','Córdoba','Barcelona'], a:2, why:'The Great Mosque of Córdoba, begun in 785 CE, is a masterpiece of Andalusian architecture.'},
+  {q:'The Alhambra palace complex stands in which Spanish city?', o:['Granada','Toledo','Valencia','Málaga'], a:0, why:'The Alhambra in Granada was the last stronghold of the Nasrid dynasty.'},
+  {q:'What does the Arabic word “halal” mean?', o:['Forbidden','Permissible','Sacred','Pure water'], a:1, why:'Halal means permissible or lawful; its opposite is haram (forbidden).'},
+  {q:'Prayer in the direction of the Kaaba is known as facing the…', o:['Mihrab','Minbar','Qibla','Muezzin'], a:2, why:'The qibla is the direction of the Kaaba. The mihrab is the niche in a mosque that shows it.'},
+  {q:'The Hassan II Mosque, with one of the world’s tallest minarets, is in which country?', o:['Egypt','Tunisia','Morocco','Algeria'], a:2, why:'It sits on the Atlantic coast of Casablanca, Morocco.'},
+  {q:'The Sheikh Zayed Grand Mosque is located in…', o:['Dubai','Abu Dhabi','Doha','Muscat'], a:1, why:'It is in Abu Dhabi, UAE, and welcomes visitors of all faiths with modest dress.'},
+  {q:'What is good etiquette when entering most mosques?', o:['Keep shoes on','Remove shoes & dress modestly','Wear swimwear','Take photos of worshippers'], a:1, why:'Shoes are removed and modest clothing is worn; always ask before photographing people.'},
+  {q:'Which prayer is performed just after sunset?', o:['Fajr','Dhuhr','Asr','Maghrib'], a:3, why:'Maghrib begins right after sunset; Isha follows once twilight has faded.'},
+  {q:'Masjid Negara (the National Mosque) is in which capital city?', o:['Jakarta','Bandar Seri Begawan','Kuala Lumpur','Dhaka'], a:2, why:'Masjid Negara opened in 1965 in Kuala Lumpur, Malaysia, with a star-shaped dome.'},
+  {q:'Travellers in Islam may shorten (qasr) which kind of prayers?', o:['Only Fajr','Four-rak’ah prayers (Dhuhr, Asr, Isha)','Only Maghrib','None'], a:1, why:'The 4-rak’ah prayers can be shortened to 2 while travelling (follow your madhhab on details).'},
+  {q:'Al-Masjid an-Nabawi (the Prophet’s Mosque) is in…', o:['Makkah','Madinah','Taif','Jeddah'], a:1, why:'It was built by the Prophet ﷺ in Madinah, which became the first Muslim community.'}
+];
+
+/* ==========================================================================
+   2. HELPERS
+   ========================================================================== */
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const isMobile = () => window.matchMedia('(max-width: 900px)').matches;
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function titleCase(s){ return s.replace(/\S+/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()); }
+function shuffle(arr){ const a = arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function nowTime(){ return new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); }
+
+/** Tiny, safe Markdown → HTML (headings, bold, italic, code, lists, quotes, hr, links). */
+function mdToHtml(src){
+  const inline = s => s
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*(?!\s)([^*]+?)\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  const lines = escapeHtml(src).split('\n');   // escape FIRST → no HTML injection
+  let out = '', list = null, quote = false;
+  const closeList  = () => { if(list){ out += `</${list}>`; list = null; } };
+  const closeQuote = () => { if(quote){ out += '</blockquote>'; quote = false; } };
+  for(const raw of lines){
+    const line = raw.trim(); let m;
+    if(!line){ closeList(); closeQuote(); continue; }
+    if((m = line.match(/^(#{1,3})\s+(.+)$/))){ closeList(); closeQuote(); const l = m[1].length + 2; out += `<h${l}>${inline(m[2])}</h${l}>`; }
+    else if(/^-{3,}$/.test(line)){ closeList(); closeQuote(); out += '<hr>'; }
+    else if((m = line.match(/^&gt;\s?(.*)$/))){ closeList(); if(!quote){ out += '<blockquote>'; quote = true; } out += inline(m[1]) + ' '; }
+    else if((m = line.match(/^[-•]\s+(.+)$/))){ closeQuote(); if(list !== 'ul'){ closeList(); out += '<ul>'; list = 'ul'; } out += `<li>${inline(m[1])}</li>`; }
+    else if((m = line.match(/^\d+[.)]\s+(.+)$/))){ closeQuote(); if(list !== 'ol'){ closeList(); out += '<ol>'; list = 'ol'; } out += `<li>${inline(m[1])}</li>`; }
+    else { closeList(); closeQuote(); out += `<p>${inline(line)}</p>`; }
+  }
+  closeList(); closeQuote();
+  return out;
+}
+
+/* ---------- UI strings (English / Bahasa Melayu) ---------- */
+const T = {
+  en:{
+    greet:'Assalamualaikum! 👋 I’m **MuslimMate**, your halal-friendly travel agent.\n\nI can:\n- 🗓️ Plan **day-by-day itineraries** with built-in prayer breaks\n- 🍽️ Find **halal food** and 🕌 **mosques**\n- 🕰️ Share **prayer times** and ⛅ **weather** with packing tips\n- 🎮 Test your knowledge in the **Travel Quiz** to earn points\n\nWhere are you heading?',
+    askItin:'Sure! 🗓️ Which city should I plan your **3-day itinerary** for? Tap one below or type any city.',
+    askWx:'Happy to check! ⛅ Which city’s **weather** would you like? Tap one below or type any city.',
+    askGuide:'Which city should I look up? Tap one below or type any city.',
+    day:'Day', fajr:'Fajr', zuhr:'Zuhr', asr:'Asr', maghrib:'Maghrib', isha:'Isha',
+    morning:'Morning', lunch:'Lunch', afternoon:'Afternoon', dinner:'Dinner',
+    fajrTxt:'Pray Fajr at your hotel (or nearest mosque) before heading out.',
+    zuhrTxt:'Pause sightseeing for Zuhr at a nearby mosque, prayer room or your hotel.',
+    asrTxt:'Pray Asr. As a traveller you may shorten/combine prayers — follow your madhhab.',
+    maghribTxt:'Pray Maghrib, then Isha when convenient (travellers may combine).',
+    itinTitle:(n,c)=>`🗓️ ${n}-Day Muslim-Friendly Itinerary — ${c}`,
+    itinNote:s=>`Prayer times are ${s==='live'?'live from Aladhan':'approximate sample times'} — always confirm locally and verify halal status on arrival.`,
+    itinEnd:c=>`Want the **weather in ${c}**, **halal & mosque details**, or a different length? Just ask! 🌙`,
+    wxTitle:c=>`⛅ Weather — ${c}`, feels:'feels like', humidity:'Humidity', wind:'Wind',
+    pack:'🧳 Packing tips', prayerTips:'🕌 Prayer tips',
+    wxNoteSample:'Sample weather shown. Add an OpenWeatherMap key in CONFIG for live data.',
+    wxNoData:c=>`I don’t have sample weather for **${c}** yet. Add an OpenWeatherMap key in \`CONFIG\` for live data. In the meantime, check a weather app and pack layers, a travel prayer mat and a small water bottle for wudu.`,
+    guideTitle:c=>`📍 Halal & Prayer Guide — ${c}`,
+    topHalal:'🍽️ Top halal eats', nearMosque:'🕌 Nearest major mosque', prayerSpace:'🧎 Other prayer spaces', prayerTimes:'🕰️ Prayer times today',
+    srcLive:'Live · Aladhan', srcSample:'Sample times',
+    prayerNote:s=>s==='live'?'Times fetched live from the Aladhan API.':'Sample times shown. Enable live data in CONFIG (Aladhan needs no key).',
+    thanks:'You’re most welcome! 🌙 Anything else for your trip? Jazakallahu khayran.',
+    points:p=>`⭐ You have **${p} points**. Rank: **${getRank(p).name}**. Play the **Travel Quiz** to earn +20 per correct answer!`,
+    quizOpen:'Opening the **Travel Quiz** — good luck! 🎮',
+    help:'Try asking:\n- “Plan a 3-day trip to Istanbul”\n- “Halal food in London”\n- “Where is the nearest mosque in Tokyo?”\n- “Prayer times in Seoul”\n- “Weather in Dubai”\n- “Cuaca di Kuala Lumpur” / “Jadual 3 hari di Paris”',
+    fallback:'I’m not sure I understood that, but I can help with itineraries, halal food, mosques, prayer times and weather. 😊',
+    error:'Sorry, something went wrong on my side. Please try again. 🙏',
+    cityReady:c=>`📍 I’ve loaded the **halal & prayer guide for ${c}** in the sidebar. What would you like next?`,
+    chipItin:c=>`3-day itinerary for ${c}`, chipWx:c=>`Weather in ${c}`, chipHalal:c=>`Halal food in ${c}`,
+    cleared:'Chat cleared. Where shall we go next? ✈️'
+  },
+  ms:{
+    greet:'Assalamualaikum! 👋 Saya **MuslimMate**, pembantu pelancongan mesra Muslim anda.\n\nSaya boleh:\n- 🗓️ Merancang **itinerari harian** lengkap dengan waktu solat\n- 🍽️ Mencari **makanan halal** dan 🕌 **masjid**\n- 🕰️ Memberi **waktu solat** dan ⛅ **cuaca** serta tip bawaan\n- 🎮 Menguji pengetahuan anda dalam **Kuiz Pelancongan** untuk kumpul mata\n\nAnda hendak ke mana?',
+    askItin:'Baik! 🗓️ Bandar mana yang anda mahu saya rancangkan **itinerari 3 hari**? Pilih di bawah atau taip nama bandar.',
+    askWx:'Boleh! ⛅ **Cuaca** bandar mana yang anda mahu semak? Pilih di bawah atau taip nama bandar.',
+    askGuide:'Bandar mana yang anda mahu saya cari? Pilih di bawah atau taip nama bandar.',
+    day:'Hari', fajr:'Subuh', zuhr:'Zohor', asr:'Asar', maghrib:'Maghrib', isha:'Isyak',
+    morning:'Pagi', lunch:'Makan tengah hari', afternoon:'Petang', dinner:'Makan malam',
+    fajrTxt:'Solat Subuh di hotel (atau masjid terdekat) sebelum bertolak.',
+    zuhrTxt:'Berhenti seketika untuk solat Zohor di masjid/surau berdekatan atau hotel.',
+    asrTxt:'Solat Asar. Sebagai musafir anda boleh jamak/qasar — ikut mazhab anda.',
+    maghribTxt:'Solat Maghrib, kemudian Isyak apabila sesuai (musafir boleh jamak).',
+    itinTitle:(n,c)=>`🗓️ Itinerari ${n} Hari Mesra Muslim — ${c}`,
+    itinNote:s=>`Waktu solat ${s==='live'?'diperoleh secara langsung dari Aladhan':'adalah contoh anggaran'} — sila sahkan di lokasi dan semak status halal ketika tiba.`,
+    itinEnd:c=>`Mahu tahu **cuaca di ${c}**, **maklumat halal & masjid**, atau tempoh lain? Tanya sahaja! 🌙`,
+    wxTitle:c=>`⛅ Cuaca — ${c}`, feels:'terasa seperti', humidity:'Kelembapan', wind:'Angin',
+    pack:'🧳 Tip bawaan', prayerTips:'🕌 Tip solat',
+    wxNoteSample:'Cuaca contoh dipaparkan. Masukkan kunci OpenWeatherMap dalam CONFIG untuk data langsung.',
+    wxNoData:c=>`Saya belum ada cuaca contoh untuk **${c}**. Masukkan kunci OpenWeatherMap dalam \`CONFIG\` untuk data langsung. Buat sementara, semak aplikasi cuaca dan bawa pakaian berlapis, sejadah mudah alih dan botol air kecil untuk wuduk.`,
+    guideTitle:c=>`📍 Panduan Halal & Solat — ${c}`,
+    topHalal:'🍽️ Makanan halal terbaik', nearMosque:'🕌 Masjid utama terdekat', prayerSpace:'🧎 Ruang solat lain', prayerTimes:'🕰️ Waktu solat hari ini',
+    srcLive:'Langsung · Aladhan', srcSample:'Waktu contoh',
+    prayerNote:s=>s==='live'?'Waktu diperoleh secara langsung daripada API Aladhan.':'Waktu contoh dipaparkan. Aktifkan data langsung dalam CONFIG (Aladhan tidak perlukan kunci).',
+    thanks:'Sama-sama! 🌙 Ada apa-apa lagi untuk perjalanan anda? Jazakallahu khayran.',
+    points:p=>`⭐ Anda mempunyai **${p} mata**. Pangkat: **${getRank(p).name}**. Main **Kuiz Pelancongan** untuk dapat +20 setiap jawapan betul!`,
+    quizOpen:'Membuka **Kuiz Pelancongan** — semoga berjaya! 🎮',
+    help:'Cuba tanya:\n- “Rancang perjalanan 3 hari ke Istanbul”\n- “Makanan halal di London”\n- “Di mana masjid terdekat di Tokyo?”\n- “Waktu solat di Seoul”\n- “Cuaca di Dubai”',
+    fallback:'Maaf, saya kurang pasti maksud anda, tetapi saya boleh bantu dengan itinerari, makanan halal, masjid, waktu solat dan cuaca. 😊',
+    error:'Maaf, berlaku masalah di pihak saya. Sila cuba lagi. 🙏',
+    cityReady:c=>`📍 **Panduan halal & solat untuk ${c}** sudah dimuatkan di bar sisi. Apa seterusnya?`,
+    chipItin:c=>`Itinerari 3 hari untuk ${c}`, chipWx:c=>`Cuaca di ${c}`, chipHalal:c=>`Makanan halal di ${c}`,
+    cleared:'Sembang dibersihkan. Ke mana kita seterusnya? ✈️'
+  }
+};
+
+/** Very light language detector: returns 'ms' if Malay keywords are found, else 'en'. */
+const MS_WORDS = /\b(saya|aku|nak|nk|boleh|tolong|apa|mana|bila|berapa|di|ke|untuk|yang|dan|cuaca|makan|makanan|masjid|surau|solat|sembahyang|hari|jadual|rancang|perjalanan|percutian|terima kasih|selamat|sila|dekat|tak|tidak|kat|hujan|panas|sejuk|waktu|kuiz|mata|markah|halo|salam)\b/i;
+function detectLang(text){ return MS_WORDS.test(text) ? 'ms' : 'en'; }
+
+/* ==========================================================================
+   3. DATA SERVICES — live API first, rich fallback second
+   ========================================================================== */
+async function fetchJSON(url, opts = {}){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), CONFIG.REQUEST_TIMEOUT_MS);
+  try{
+    const r = await fetch(url, {...opts, signal: ctrl.signal});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+
+/** ★ ALADHAN API — prayer times (no key needed). Falls back to sample data. */
+const ptCache = new Map();
+async function getPrayerTimes(city){
+  if(ptCache.has(city.key)) return ptCache.get(city.key);
+  let result = null;
+  if(CONFIG.USE_LIVE_PRAYER_TIMES){
+    try{
+      const addr = encodeURIComponent(city.country ? `${city.name}, ${city.country}` : city.name);
+      const j = await fetchJSON(`https://api.aladhan.com/v1/timingsByAddress?address=${addr}&method=${CONFIG.ALADHAN_METHOD}`);
+      const tm = j.data.timings, clean = s => String(s).slice(0, 5);
+      result = {source:'live', times:{Fajr:clean(tm.Fajr), Dhuhr:clean(tm.Dhuhr), Asr:clean(tm.Asr), Maghrib:clean(tm.Maghrib), Isha:clean(tm.Isha)}};
+    }catch(e){ /* offline / blocked / bad city → use fallback below */ }
+  }
+  if(!result) result = {source:'sample', times: city.prayer || DEFAULT_TIMES};
+  ptCache.set(city.key, result);
+  return result;
+}
+
+/** ★ OPENWEATHERMAP API — current weather. Falls back to sample data. */
+async function getWeather(city){
+  if(CONFIG.OPENWEATHER_API_KEY){
+    try{
+      const j = await fetchJSON(`https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city.name)}&units=metric&appid=${CONFIG.OPENWEATHER_API_KEY}`);
+      return {source:'live', t:Math.round(j.main.temp), f:Math.round(j.main.feels_like),
+              c:j.weather[0].description.replace(/^./, ch => ch.toUpperCase()), h:j.main.humidity, w:Math.round(j.wind.speed * 3.6)};
+    }catch(e){ /* fall through to sample */ }
+  }
+  return city.wx ? {source:'sample', ...city.wx} : null;
+}
+
+/** ★ LLM (Gemini / OpenAI) — optional. Returns a string or null on any problem. */
+const SYSTEM_PROMPT = 'You are MuslimMate, a friendly, concise AI travel agent for Muslim travellers. Help with halal food, mosques, prayer times, weather and itineraries that include prayer breaks. Reply in the same language as the user (English or Bahasa Melayu). Use short Markdown. Never claim certainty about halal certification — advise verifying on arrival.';
+async function callLLM(history){
+  try{
+    if(CONFIG.LLM_PROVIDER === 'gemini' && CONFIG.GEMINI_API_KEY){
+      const j = await fetchJSON(`https://generativelanguage.googleapis.com/v1beta/models/${CONFIG.GEMINI_MODEL}:generateContent?key=${CONFIG.GEMINI_API_KEY}`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+          systemInstruction:{parts:[{text:SYSTEM_PROMPT}]},
+          contents: history.map(m => ({role: m.role === 'user' ? 'user' : 'model', parts:[{text:m.text}]}))
+        })
+      });
+      return j.candidates?.[0]?.content?.parts?.[0]?.text || null;
+    }
+    if(CONFIG.LLM_PROVIDER === 'openai' && CONFIG.OPENAI_API_KEY){
+      const j = await fetchJSON('https://api.openai.com/v1/chat/completions', {
+        method:'POST', headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + CONFIG.OPENAI_API_KEY},
+        body: JSON.stringify({
+          model: CONFIG.OPENAI_MODEL,
+          messages:[{role:'system', content:SYSTEM_PROMPT}, ...history.map(m => ({role: m.role === 'user' ? 'user' : 'assistant', content:m.text}))]
+        })
+      });
+      return j.choices?.[0]?.message?.content || null;
+    }
+  }catch(e){ console.warn('LLM request failed, using built-in agent:', e); }
+  return null;
+}
+
+/* ==========================================================================
+   4. RESPONSE BUILDERS (return Markdown)
+   ========================================================================== */
+async function itineraryMd(city, lang, n = 3){
+  const L = T[lang], pt = await getPrayerTimes(city), tm = pt.times;
+  const days = city.days.slice(0, n);
+  let md = `# ${L.itinTitle(days.length, city.name)}\n> ${L.itinNote(pt.source)}\n\n`;
+  days.forEach((d, i) => {
+    md += `## ${L.day} ${i + 1} — ${d.t}\n`;
+    if(i === 0) md += `- 🌙 **${L.fajr} (${tm.Fajr}):** ${L.fajrTxt}\n`;
+    md += `- 🌅 **${L.morning}:** ${d.am}\n`;
+    md += `- 🕌 **${L.zuhr} (${tm.Dhuhr}):** ${L.zuhrTxt}\n`;
+    md += `- 🍽️ **${L.lunch}:** ${d.lunch}\n`;
+    md += `- 🏛️ **${L.afternoon}:** ${d.pm}\n`;
+    md += `- 🕌 **${L.asr} (${tm.Asr}):** ${L.asrTxt}\n`;
+    md += `- 🌇 **${L.maghrib} (${tm.Maghrib}) & ${L.isha} (${tm.Isha}):** ${L.maghribTxt}\n`;
+    md += `- 🍴 **${L.dinner}:** ${d.dinner}\n\n`;
+  });
+  md += `---\n💡 ${city.halalTip}\n\n${L.itinEnd(city.name)}`;
+  return md;
+}
+
+/** Condition → emoji */
+function wxEmoji(c){
+  c = c.toLowerCase();
+  if(/thunder|storm/.test(c)) return '⛈️';
+  if(/snow|sleet/.test(c))    return '❄️';
+  if(/rain|drizzle|shower/.test(c)) return '🌧️';
+  if(/fog|mist|haze/.test(c)) return '🌫️';
+  if(/cloud|overcast/.test(c)) return /part|few|scatter/.test(c) ? '⛅' : '☁️';
+  return '☀️';
+}
+
+/** Packing + prayer advice based on temperature & condition. */
+function weatherAdvice(t, cond, lang){
+  const c = cond.toLowerCase(), ms = lang === 'ms';
+  const wet = /rain|drizzle|shower|thunder|storm/.test(c), snow = /snow|sleet/.test(c);
+  const pack = [], pray = [];
+  if(t <= 8){
+    pack.push(ms ? 'Kot tebal, pakaian dalam terma, sarung tangan & topi — pilih pakaian labuh yang menutup aurat.' : 'Warm coat, thermal base layer, gloves & hat — choose long, modest layers.');
+    pray.push(ms ? 'Bawa sejadah nipis & stokin tebal; ambil wuduk di hotel dengan air suam sebelum keluar.' : 'Carry a thin travel prayer mat & thick socks; make wudu at the hotel with warm water before heading out.');
+  } else if(t <= 18){
+    pack.push(ms ? 'Jaket ringan, baju lengan panjang dan kasut selesa untuk berjalan.' : 'Light jacket, long sleeves and comfortable walking shoes.');
+    pray.push(ms ? 'Cuaca sederhana — sesuai untuk solat berjemaah di masjid sambil melawat.' : 'Mild weather — great for popping into mosques between sights.');
+  } else if(t <= 27){
+    pack.push(ms ? 'Pakaian ringan berlapis yang longgar & menutup aurat; topi dan krim pelindung matahari.' : 'Light, loose, modest layers; hat and sunscreen.');
+    pray.push(ms ? 'Cari surau/masjid berhawa dingin untuk Zohor & Asar.' : 'Look for shaded or air-conditioned prayer rooms for Zuhr & Asr.');
+  } else {
+    pack.push(ms ? 'Pakaian kapas nipis, longgar & berlengan panjang; topi, cermin mata hitam, krim pelindung matahari.' : 'Thin, loose cotton with long sleeves; hat, sunglasses and high-SPF sunscreen.');
+    pray.push(ms ? 'Solat Zohor/Asar di surau berhawa dingin; minum air secukupnya dan elakkan kepanasan tengah hari.' : 'Pray Zuhr/Asr in air-conditioned surau/mosques; hydrate often and avoid midday heat.');
+  }
+  if(wet){
+    pack.push(ms ? 'Payung atau baju hujan, beg kalis air untuk telefon & sejadah.' : 'Umbrella or raincoat; waterproof bag for your phone and prayer mat.');
+    pray.push(ms ? 'Rancang ruang solat dalaman; musafir boleh menjamak Zohor+Asar jika hujan lebat (rujuk mazhab anda).' : 'Plan indoor prayer spaces; travellers may combine Zuhr+Asr if heavy rain disrupts plans (consult your madhhab).');
+  }
+  if(snow) pack.push(ms ? 'Kasut kalis air dan tapak antiselip.' : 'Waterproof boots with good grip.');
+  pack.push(ms ? 'Sejadah lipat, botol air kecil untuk wuduk & aplikasi kompas kiblat.' : 'Foldable prayer mat, small bottle for wudu and a qibla compass app.');
+  return {pack, pray};
+}
+
+async function weatherMd(city, lang){
+  const L = T[lang], w = await getWeather(city);
+  if(!w) return L.wxNoData(city.name);
+  const {pack, pray} = weatherAdvice(w.t, w.c, lang);
+  const f = Math.round(w.t * 9 / 5 + 32);
+  let md = `# ${L.wxTitle(city.name)}\n`;
+  md += `${wxEmoji(w.c)} **${w.t}°C** (${f}°F) · ${w.c} — ${L.feels} ${w.f}°C\n\n`;
+  md += `- 💧 ${L.humidity}: ${w.h}%\n- 💨 ${L.wind}: ${w.w} km/h\n\n`;
+  md += `## ${L.pack}\n${pack.map(x => '- ' + x).join('\n')}\n\n`;
+  md += `## ${L.prayerTips}\n${pray.map(x => '- ' + x).join('\n')}\n`;
+  if(w.source === 'sample') md += `\n> ${L.wxNoteSample}`;
+  return md;
+}
+
+async function guideMd(city, lang, part = 'all'){
+  const L = T[lang], pt = await getPrayerTimes(city), tm = pt.times;
+  let md = `# ${L.guideTitle(city.name)}\n`;
+  if(part === 'all' || part === 'halal'){
+    md += `## ${L.topHalal}\n${city.halal.map(h => `- **${h.n}** — ${h.d}`).join('\n')}\n\n💡 ${city.halalTip}\n\n`;
+  }
+  if(part === 'all' || part === 'mosque'){
+    md += `## ${L.nearMosque}\n- **${city.mosque.n}** (${city.mosque.w}) — ${city.mosque.d}\n- ${L.prayerSpace}: ${city.space}\n\n`;
+  }
+  if(part === 'all' || part === 'prayer'){
+    md += `## ${L.prayerTimes}\n- ${L.fajr}: **${tm.Fajr}**\n- ${L.zuhr}: **${tm.Dhuhr}**\n- ${L.asr}: **${tm.Asr}**\n- ${L.maghrib}: **${tm.Maghrib}**\n- ${L.isha}: **${tm.Isha}**\n\n> ${L.prayerNote(pt.source)}\n`;
+  }
+  return md;
+}
+
+/* ==========================================================================
+   5. CHAT ENGINE
+   ========================================================================== */
+const state = {
+  city: null,          // currently selected city object
+  lang: 'en',          // language of the last user message
+  pending: null,       // 'itinerary' | 'weather' | 'guide' — waiting for a city name
+  busy: false,
+  history: []          // [{role:'user'|'bot', text}] sent to the LLM
+};
+
+/* ---------- Intent patterns (English + Bahasa Melayu) ---------- */
+const INTENTS = [
+  ['itinerary', /itinerar|\bplan(ning)?\b|\b\d+[\s-]?(day|hari)\b|jadual perjalanan|pelan|rancang/i],
+  ['weather',   /weather|cuaca|temperatur|suhu|\brain\b|hujan|forecast|ramalan|panas|sejuk|\bcold\b|\bhot\b|\bsnow\b|salji/i],
+  ['mosque',    /mosque|masjid|surau|prayer (room|space)|musolla|musalla|tempat (solat|sembahyang)/i],
+  ['prayer',    /prayer|solat|sembahyang|azan|adhan|fajr|subuh|zohor|zuhr|dhuhr|\basr\b|asar|maghrib|isyak|\bisha\b/i],
+  ['halal',     /halal|\bfood\b|\beat\b|restaurant|restoran|\bmakan|makanan|kedai|lunch|dinner|breakfast|sarapan|\bcafe\b|kafe|hungry|lapar/i],
+  // Generic "trip" words only count when nothing more specific (halal/mosque/weather…) matched above
+  ['itinerary', /\btrip\b|perjalanan|percutian|lawatan|\bvacation\b|\bholiday\b/i],
+  ['quiz',      /quiz|kuiz|\bgame\b|permainan|\bplay\b|\bmain\b/i],
+  ['points',    /\bpoints?\b|\bmata\b|markah|\brank\b|pangkat|\bscore\b/i],
+  ['thanks',    /thank|terima kasih|\btq\b|jazak|syukran/i],
+  ['greeting',  /^(hi|hello|hey|hai|helo|salam|assalam|assalamualaikum|assalamu|selamat|apa khabar)/i],
+  ['help',      /\bhelp\b|bantu|tolong|what can you|boleh buat apa/i]
+];
+function detectIntent(text){
+  for(const [name, rx] of INTENTS) if(rx.test(text)) return name;
+  return null;
+}
+
+/** Words that look like cities but aren't. */
+const STOP = new Set(['eat','pray','go','visit','find','stay','get','see','do','be','english','malay','bahasa','melayu','sini','the','a','an','my','your','this','that','next','now','today','tomorrow','sekarang','hari','ini','esok','me','us','you','there','here','mana','sana','sini','week','weekend','day','days','night','trip','it','halal','muslim']);
+
+/** Find a city mentioned in free text. Returns a city object or null. */
+function extractCity(text, allowBare = false){
+  const lower = text.toLowerCase();
+  // 1) known cities / aliases (longest alias first)
+  const keys = Object.keys(ALIASES).sort((a, b) => b.length - a.length);
+  for(const alias of keys){
+    if(new RegExp(`(^|[^a-z])${alias}([^a-z]|$)`, 'i').test(lower)) return getCity(alias);
+  }
+  // 2) "in/to/di/ke/untuk <city>" for unknown cities
+  const m = text.match(/\b(?:in|at|to|for|around|di|ke|untuk|kat|dekat)\s+([A-Za-zÀ-ÿ'’.-]+(?:\s+[A-Za-zÀ-ÿ'’.-]+)?)/i);
+  if(m){
+    const words = m[1].trim().split(/\s+/).filter(w => !STOP.has(w.toLowerCase()));
+    if(words.length) return getCity(words.slice(0, 2).join(' '));
+  }
+  // 3) a bare answer such as "Berlin" or "New York"
+  if(allowBare){
+    const words = text.replace(/[?!.,]/g, '').trim().split(/\s+/);
+    if(words.length && words.length <= 3 && words.every(w => /^[A-Za-zÀ-ÿ'’.-]+$/.test(w)) && !STOP.has(words[0].toLowerCase())) return getCity(words.join(' '));
+  }
+  return null;
+}
+
+function cityChips(lang){
+  return ['Tokyo','Istanbul','Seoul','London','Kuala Lumpur','Dubai'];
+}
+function followChips(city, lang){
+  const L = T[lang];
+  return [L.chipItin(city.name), L.chipWx(city.name), L.chipHalal(city.name)];
+}
+
+/** Core: turn a user message into {text, chips}. */
+async function generateReply(text, forced){
+  const lang = detectLang(text) === 'ms' ? 'ms' : (forced ? state.lang : 'en');
+  state.lang = lang;
+  const L = T[lang];
+
+  let intent = forced || detectIntent(text);
+  // A bare answer counts as a city when we just asked for one, or when it looks like a proper name ("Berlin", "New York")
+  const looksLikeName = /^[A-Z][A-Za-zÀ-ÿ'’.-]+(\s[A-Z][A-Za-zÀ-ÿ'’.-]+)?$/.test(text.trim());
+  let city = extractCity(text, !detectIntent(text) && (!!state.pending || looksLikeName));
+
+  // Waiting for a city name after a quick-action → use the new answer
+  if(state.pending){
+    if(city){ intent = state.pending; }
+    else if(!intent || intent === state.pending){ /* keep waiting */ }
+    state.pending = city ? null : state.pending;
+    if(!city && intent && intent !== state.pending){ state.pending = null; }
+  }
+
+  // A bare city name with no other intent → full guide
+  if(!intent && city) intent = 'guide';
+
+  // Remember the city for follow-up questions
+  if(city){ state.city = city; $('cityInput').value = city.name; }
+  else city = state.city;
+
+  switch(intent){
+    case 'itinerary': {
+      if(!city){ state.pending = 'itinerary'; return {text:L.askItin, chips:cityChips(lang)}; }
+      const nm = text.match(/\b([1-3])[\s-]?(?:day|hari)\b/i);
+      const md = await itineraryMd(city, lang, nm ? +nm[1] : 3);
+      showGuideInSidebar(city, lang);
+      return {text:md, chips:[T[lang].chipWx(city.name), T[lang].chipHalal(city.name)]};
+    }
+    case 'weather': {
+      if(!city){ state.pending = 'weather'; return {text:L.askWx, chips:cityChips(lang)}; }
+      return {text:await weatherMd(city, lang), chips:[L.chipItin(city.name), L.chipHalal(city.name)]};
+    }
+    case 'mosque':
+    case 'prayer':
+    case 'halal': {
+      if(!city){ state.pending = 'guide'; return {text:L.askGuide, chips:cityChips(lang)}; }
+      showGuideInSidebar(city, lang);
+      return {text:await guideMd(city, lang, intent), chips:followChips(city, lang).slice(0, 2)};
+    }
+    case 'guide': {
+      showGuideInSidebar(city, lang);
+      return {text:await guideMd(city, lang, 'all'), chips:followChips(city, lang).slice(0, 2)};
+    }
+    case 'quiz':     setTimeout(openQuiz, 500); return {text:L.quizOpen};
+    case 'points':   return {text:L.points(points)};
+    case 'thanks':   return {text:L.thanks};
+    case 'help':     return {text:L.help};
+    case 'greeting': return {text:L.greet, chips:cityChips(lang)};
+  }
+
+  // Unknown intent → try the live LLM (if configured), else friendly fallback
+  const llm = await callLLM(state.history.slice(-10));
+  if(llm) return {text:llm};
+  return {text:L.fallback + '\n\n' + L.help, chips:cityChips(lang)};
+}
+
+/* ---------- Rendering messages ---------- */
+const msgBox = $('messages');
+function scrollDown(){ msgBox.scrollTop = msgBox.scrollHeight; }
+
+function addMessage({role, text, chips}){
+  const el = document.createElement('div');
+  el.className = 'msg ' + role;
+  const avatar = role === 'bot' ? '🕌' : '🧑';
+  const who = role === 'bot' ? 'MuslimMate' : 'You';
+  el.innerHTML = `
+    <div class="avatar" aria-hidden="true">${avatar}</div>
+    <div class="bubble-wrap">
+      <div class="meta"><b>${who}</b><span>${nowTime()}</span></div>
+      <div class="bubble">${role === 'bot' ? mdToHtml(text) : '<p>' + escapeHtml(text) + '</p>'}</div>
+    </div>`;
+  if(chips && chips.length){
+    const wrap = document.createElement('div'); wrap.className = 'chips';
+    chips.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = c; b.dataset.chip = c; wrap.appendChild(b); });
+    el.querySelector('.bubble').appendChild(wrap);
+  }
+  msgBox.appendChild(el); scrollDown();
+  return el;
+}
+
+/** "MuslimMate is typing..." indicator */
+function showTyping(){
+  const el = document.createElement('div');
+  el.className = 'msg bot typing';
+  el.innerHTML = `<div class="avatar" aria-hidden="true">🕌</div>
+    <div class="bubble-wrap"><div class="bubble"><span class="dots"><span></span><span></span><span></span></span><span>MuslimMate is typing...</span></div></div>`;
+  msgBox.appendChild(el); scrollDown();
+  return el;
+}
+
+function setBusy(b){
+  state.busy = b;
+  $('sendBtn').disabled = b; $('pillItin').disabled = b; $('pillWx').disabled = b;
+}
+
+/** Send a user message and display the bot reply (with typing delay). */
+async function submitMessage(text, forced = null){
+  text = text.trim();
+  if(!text || state.busy) return;
+  setBusy(true);
+  addMessage({role:'user', text});
+  state.history.push({role:'user', text});
+  const typing = showTyping();
+  const t0 = Date.now();
+  try{
+    const reply = await generateReply(text, forced);
+    const minDelay = Math.min(1700, 650 + reply.text.length * 1.1);
+    const wait = minDelay - (Date.now() - t0);
+    if(wait > 0) await sleep(wait);
+    typing.remove();
+    addMessage({role:'bot', text:reply.text, chips:reply.chips});
+    state.history.push({role:'bot', text:reply.text});
+  }catch(err){
+    console.error(err);
+    typing.remove();
+    addMessage({role:'bot', text:T[state.lang].error});
+  }finally{
+    setBusy(false);
+    if(!isMobile()) $('msgInput').focus();
+  }
+}
+
+/* ==========================================================================
+   6. SIDEBAR — "Search Halal Guide" widget
+   ========================================================================== */
+async function showGuideInSidebar(city, lang = state.lang){
+  const L = T[lang], box = $('guideResult');
+  box.innerHTML = `<div class="guide-head">📍 ${escapeHtml(city.name)}</div><div class="skeleton"></div><div class="skeleton" style="width:80%"></div><div class="skeleton" style="width:60%"></div>`;
+  const pt = await getPrayerTimes(city), tm = pt.times;
+  const names = [[L.fajr,'Fajr'],[L.zuhr,'Dhuhr'],[L.asr,'Asr'],[L.maghrib,'Maghrib'],[L.isha,'Isha']];
+  box.innerHTML = `
+    <div class="guide-head"><span>📍 ${escapeHtml(city.name)}${city.country ? ', ' + escapeHtml(city.country) : ''}</span>
+      <span class="src">${pt.source === 'live' ? L.srcLive : L.srcSample}</span></div>
+    <h5>${L.topHalal}</h5>
+    <ul>${city.halal.map(h => `<li><b>${escapeHtml(h.n)}</b> — ${escapeHtml(h.d)}</li>`).join('')}</ul>
+    <div class="tip">💡 ${escapeHtml(city.halalTip)}</div>
+    <h5>${L.nearMosque}</h5>
+    <p style="margin:0"><b>${escapeHtml(city.mosque.n)}</b><br><span class="muted">${escapeHtml(city.mosque.w)}</span><br>${escapeHtml(city.mosque.d)}</p>
+    <p class="muted" style="margin:6px 0 0">${escapeHtml(city.space)}</p>
+    <h5>${L.prayerTimes}</h5>
+    <div class="pt-grid">${names.map(([label, k]) => `<div><b>${label}</b><span>${tm[k]}</span></div>`).join('')}</div>
+    <p class="muted" style="margin:6px 0 0">${L.prayerNote(pt.source)}</p>`;
+}
+
+async function onGuideSearch(e){
+  e.preventDefault();
+  const input = $('cityInput'), q = input.value.trim();
+  if(!q){ input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); input.focus(); return; }
+  const city = extractCity(q, true) || getCity(q);
+  state.city = city; state.lang = detectLang(q) === 'ms' ? 'ms' : state.lang;
+  await showGuideInSidebar(city, state.lang);
+  if(isMobile()){
+    // On phones the drawer hides the chat, so close it and post the full guide there.
+    closeSidebar();
+    addMessage({role:'bot', text:await guideMd(city, state.lang, 'all'), chips:followChips(city, state.lang).slice(0, 2)});
+  } else {
+    addMessage({role:'bot', text:T[state.lang].cityReady(city.name), chips:followChips(city, state.lang)});
+  }
+}
+
+/* ==========================================================================
+   7. POINTS, RANKS & QUIZ
+   ========================================================================== */
+const RANKS = [
+  {min:0,   name:'Novice Traveler', icon:'🧳'},
+  {min:60,  name:'Halal Explorer',  icon:'🧭'},
+  {min:100, name:'Global Musafir',  icon:'🌍'}
+];
+function getRank(p){ let r = RANKS[0]; for(const x of RANKS) if(p >= x.min) r = x; return r; }
+function getNextRank(p){ return RANKS.find(x => x.min > p) || null; }
+
+const STORE_KEY = 'muslimmate_points_v1';
+function loadPoints(){ try{ return parseInt(localStorage.getItem(STORE_KEY), 10) || 0; }catch(e){ return 0; } }
+function savePoints(){ try{ localStorage.setItem(STORE_KEY, String(points)); }catch(e){} }
+let points = loadPoints();
+let shownPoints = 0;   // value currently displayed (for count-up animation)
+
+function renderRank(){
+  const r = getRank(points), nx = getNextRank(points);
+  $('rankIcon').textContent = r.icon; $('rankName').textContent = r.name;
+  const pct = nx ? ((points - r.min) / (nx.min - r.min)) * 100 : 100;
+  $('rankBar').style.width = Math.max(4, pct) + '%';
+  $('rankHint').textContent = nx ? `${nx.min - points} pts to ${nx.name}` : '🏆 Top rank unlocked!';
+}
+
+function animatePoints(from, to){
+  const el = $('pointsNum'), badge = $('pointsBadge'), t0 = performance.now(), dur = 700;
+  badge.classList.remove('pop'); void badge.offsetWidth; badge.classList.add('pop');
+  if(to > from){
+    const f = document.createElement('span'); f.className = 'float-plus'; f.textContent = '+' + (to - from);
+    badge.appendChild(f); setTimeout(() => f.remove(), 1200);
+  }
+  (function tick(now){
+    const k = Math.min(1, (now - t0) / dur);
+    el.textContent = Math.round(from + (to - from) * k);
+    if(k < 1) requestAnimationFrame(tick);
+    else shownPoints = to;
+  })(t0);
+}
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function addPoints(n){
+  const before = points, oldRank = getRank(before).name;
+  points = Math.max(0, points + n); savePoints();
+  animatePoints(before, points); renderRank();
+  const nr = getRank(points);
+  if(nr.name !== oldRank && points > before) setTimeout(() => toast(`🎉 Rank unlocked: ${nr.icon} ${nr.name}!`), 800);
+}
+
+/* ---------- Quiz ---------- */
+const quiz = {list:[], i:0, correct:0, earned:0, locked:false};
+const quizModal = $('quizModal'), quizCard = $('quizCard');
+
+function openQuiz(){
+  quizModal.hidden = false; document.body.style.overflow = 'hidden';
+  renderQuizIntro();
+}
+function closeQuiz(){ quizModal.hidden = true; document.body.style.overflow = ''; }
+
+function modalShell(inner){
+  quizCard.innerHTML = `<button class="icon-btn modal-close" id="quizClose" aria-label="Close quiz">✕</button>${inner}`;
+  $('quizClose').onclick = closeQuiz;
+}
+
+function renderQuizIntro(){
+  const r = getRank(points);
+  modalShell(`
+    <div class="quiz-center">
+      <p class="big">🕌</p>
+      <h3>Muslim Travel &amp; Islamic Heritage Quiz</h3>
+      <p>5 questions • <b>+20 points</b> for each correct answer.</p>
+      <div class="score-ring">⭐ ${points} pts · ${r.icon} ${r.name}</div>
+      <div class="quiz-actions" style="justify-content:center">
+        <button class="btn btn-green" id="startQuiz">Start Quiz</button>
+      </div>
+    </div>`);
+  $('startQuiz').onclick = startRound;
+}
+
+function startRound(){
+  // Pick 5 random questions and shuffle each question's options
+  quiz.list = shuffle(QUIZ_POOL).slice(0, 5).map(q => {
+    const idx = shuffle(q.o.map((_, i) => i));
+    return {q:q.q, o:idx.map(i => q.o[i]), a:idx.indexOf(q.a), why:q.why};
+  });
+  quiz.i = 0; quiz.correct = 0; quiz.earned = 0;
+  renderQuestion();
+}
+
+function renderQuestion(){
+  const q = quiz.list[quiz.i]; quiz.locked = false;
+  modalShell(`
+    <div class="quiz-top"><span>Question ${quiz.i + 1} / ${quiz.list.length}</span><span>⭐ ${points} pts</span></div>
+    <div class="quiz-progress"><div style="width:${(quiz.i / quiz.list.length) * 100}%"></div></div>
+    <p class="quiz-q">${escapeHtml(q.q)}</p>
+    <div class="options">${q.o.map((o, i) => `<button class="opt" data-i="${i}"><b>${'ABCD'[i]}</b><span>${escapeHtml(o)}</span></button>`).join('')}</div>
+    <div id="quizFeedback"></div>
+    <div class="quiz-actions" id="quizActions"></div>`);
+  quizCard.querySelectorAll('.opt').forEach(b => b.onclick = () => answerQuestion(+b.dataset.i));
+}
+
+function answerQuestion(i){
+  if(quiz.locked) return; quiz.locked = true;
+  const q = quiz.list[quiz.i], ok = i === q.a;
+  quizCard.querySelectorAll('.opt').forEach((b, idx) => {
+    b.disabled = true;
+    if(idx === q.a) b.classList.add('correct');
+    else if(idx === i) b.classList.add('wrong');
+  });
+  $('quizFeedback').innerHTML = `<div class="feedback ${ok ? '' : 'bad'}">${ok ? '✅ <b>Correct! +20 points.</b> ' : '❌ <b>Not quite.</b> '}${escapeHtml(q.why)}</div>`;
+  if(ok){ quiz.correct++; quiz.earned += 20; addPoints(20); }
+  const last = quiz.i === quiz.list.length - 1;
+  $('quizActions').innerHTML = `<button class="btn btn-green" id="nextQ">${last ? 'See results' : 'Next question →'}</button>`;
+  $('nextQ').onclick = () => { if(last) renderQuizEnd(); else { quiz.i++; renderQuestion(); } };
+  $('nextQ').focus();
+}
+
+function renderQuizEnd(){
+  const r = getRank(points), nx = getNextRank(points);
+  const msg = quiz.correct === 5 ? 'Perfect! MashaAllah! 🌟' : quiz.correct >= 3 ? 'Great job! Keep exploring. 🧭' : 'Good try — every journey starts somewhere! 🌱';
+  modalShell(`
+    <div class="quiz-center">
+      <p class="big">${quiz.correct >= 3 ? '🏆' : '📚'}</p>
+      <h3>${msg}</h3>
+      <p>You answered <b>${quiz.correct} / ${quiz.list.length}</b> correctly and earned <b>+${quiz.earned} points</b>.</p>
+      <div class="score-ring">⭐ ${points} pts · ${r.icon} ${r.name}</div>
+      <p>${nx ? `${nx.min - points} more points to reach <b>${nx.name}</b>.` : 'You’ve reached the top rank!'}</p>
+      <div class="quiz-actions" style="justify-content:center">
+        <button class="btn btn-ghost" id="quizDone">Back to chat</button>
+        <button class="btn btn-green" id="quizAgain">Play again</button>
+      </div>
+    </div>`);
+  $('quizDone').onclick = closeQuiz; $('quizAgain').onclick = startRound;
+}
+
+/* ==========================================================================
+   8. UI WIRING
+   ========================================================================== */
+function openSidebar(){ $('sidebar').classList.add('open'); $('overlay').classList.add('show'); }
+function closeSidebar(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
+
+function showWelcome(){
+  addMessage({role:'bot', text:T.en.greet + '\n\n*Boleh juga bertanya dalam Bahasa Melayu!*', chips:cityChips('en')});
+}
+
+/** Quick-action pills: use the current city right away, or ask which city. */
+function quickAction(kind){
+  const lang = state.lang;
+  const label = kind === 'itinerary' ? 'Generate 3-Day Itinerary' : 'Check Weather';
+  submitMessage(state.city ? `${label} — ${state.city.name}` : label, kind);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Initial points display
+  $('pointsNum').textContent = points; shownPoints = points; renderRank();
+
+  // Chat form
+  $('chatForm').addEventListener('submit', e => { e.preventDefault(); const v = $('msgInput').value; $('msgInput').value = ''; submitMessage(v); });
+
+  // Quick-action pills
+  $('pillItin').addEventListener('click', () => quickAction('itinerary'));
+  $('pillWx').addEventListener('click', () => quickAction('weather'));
+
+  // Clickable chips inside bot messages (event delegation)
+  msgBox.addEventListener('click', e => {
+    const chip = e.target.closest('.chip'); if(chip) submitMessage(chip.dataset.chip);
+  });
+
+  // Sidebar
+  $('guideForm').addEventListener('submit', onGuideSearch);
+  $('playBtn').addEventListener('click', () => { closeSidebar(); openQuiz(); });
+  $('resetBtn').addEventListener('click', () => {
+    if(confirm('Reset your points and rank to zero?')){ const b = points; points = 0; savePoints(); animatePoints(b, 0); renderRank(); }
+  });
+
+  // Mobile drawer
+  $('menuBtn').addEventListener('click', openSidebar);
+  $('closeSide').addEventListener('click', closeSidebar);
+  $('overlay').addEventListener('click', closeSidebar);
+
+  // Clear chat
+  $('clearBtn').addEventListener('click', () => { msgBox.innerHTML = ''; state.history = []; state.pending = null; addMessage({role:'bot', text:T[state.lang].cleared, chips:cityChips(state.lang)}); });
+
+  // Quiz modal: click backdrop / keyboard shortcuts
+  quizModal.addEventListener('click', e => { if(e.target === quizModal) closeQuiz(); });
+  document.addEventListener('keydown', e => {
+    if(quizModal.hidden){ if(e.key === 'Escape') closeSidebar(); return; }
+    if(e.key === 'Escape') closeQuiz();
+    const k = e.key.toUpperCase(), idx = 'ABCD'.indexOf(k) >= 0 ? 'ABCD'.indexOf(k) : ('1234'.indexOf(k));
+    if(idx >= 0 && quizCard.querySelector('.opt')) answerQuestion(idx);
+  });
+
+  showWelcome();
+});
+</script>
+</body>
+</html>
