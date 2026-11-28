@@ -12,7 +12,7 @@ The app speaks **English** and **Bahasa Melayu**. It detects the language of you
 - **Check the weather** and get packing and prayer tips based on the temperature and conditions.
 - **Play the Travel Quiz** on Islamic heritage and halal travel etiquette. Correct answers earn points and unlock ranks (Novice Traveler, Halal Explorer, Global Musafir). Progress is saved in the browser.
 
-Built-in city guides cover Tokyo, Istanbul, Seoul, London, Makkah, Kuala Lumpur, Dubai, and Paris. Other cities get a general guide. Halal suggestions are starting points — always confirm certification when you arrive. Prayer times come from the free [Aladhan](https://aladhan.com/) API when the browser can reach it, and fall back to sample times if it cannot.
+Built-in city guides cover Tokyo, Istanbul, Seoul, London, Makkah, Kuala Lumpur, Dubai, and Paris. Other cities get a general guide. Halal suggestions are starting points, always confirm certification when you arrive. Prayer times come from the free [Aladhan](https://aladhan.com/) API when the browser can reach it, and fall back to sample times if it cannot.
 
 ## How it is built
 
